@@ -72,7 +72,7 @@ func is_available() -> bool:
 
 
 ## Shows the consent form if required, then starts the Mobile Ads SDK and
-## preloads one interstitial and one rewarded ad.
+## starts the SDK preload policy (buffer of up to 6 interstitial and 6 rewarded ads).
 func initialize() -> void:
 	if _plugin == null:
 		return

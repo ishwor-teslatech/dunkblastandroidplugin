@@ -33,12 +33,17 @@ if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
 fi
 
 SRC="$ROOT/dist/addons/$ADDON_NAME"
-[[ -f "$SRC/bin/release/$ADDON_NAME-release.aar" ]] || { echo "error: no build in $SRC (run without SKIP_BUILD)" >&2; exit 1; }
+PLUGINS="$ROOT/dist/android/plugins"
+[[ -f "$PLUGINS/$ADDON_NAME.aar" && -f "$PLUGINS/$ADDON_NAME.gdap" ]] || { echo "error: no build in $SRC (run without SKIP_BUILD)" >&2; exit 1; }
 
 echo "==> Copying addon to $PROJECT/addons/$ADDON_NAME"
 mkdir -p "$PROJECT/addons"
 # --delete only inside the addon folder; *.import/*.uid are Godot's own files.
 rsync -a --delete --exclude '*.import' --exclude '*.uid' "$SRC/" "$PROJECT/addons/$ADDON_NAME/"
+
+echo "==> Copying $ADDON_NAME.aar and .gdap to $PROJECT/android/plugins"
+mkdir -p "$PROJECT/android/plugins"
+cp "$PLUGINS/$ADDON_NAME.aar" "$PLUGINS/$ADDON_NAME.gdap" "$PROJECT/android/plugins/"
 
 if [[ -f "$ROOT/google-services.json" ]]; then
 	echo "==> Copying google-services.json to $PROJECT/android"

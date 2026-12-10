@@ -3,7 +3,7 @@
 
 - project.godot: enables the editor plugin, registers the DunkBlastAds autoload,
   and writes any AdMob IDs passed on the command line.
-- export_presets.cfg: turns on "Use Gradle Build" for every Android preset.
+- export_presets.cfg: turns on "Use Gradle Build" and the .gdap plugin for every Android preset.
 
 Edits are line-based and touch only the keys above, so the rest of the
 files (and their formatting) stay as they are.
@@ -132,9 +132,10 @@ def configure_export_presets(project):
     changed = False
     for preset in android:
         changed |= set_key(lines, preset + ".options", "gradle_build/use_gradle_build", "true")
+        changed |= set_key(lines, preset + ".options", f"plugins/{ADDON}", "true")
     if changed:
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"   export_presets.cfg: Gradle build {'enabled' if changed else 'already enabled'} for {', '.join(android)}")
+    print(f"   export_presets.cfg: Gradle build and plugin {'enabled' if changed else 'already enabled'} for {', '.join(android)}")
 
 
 def main():

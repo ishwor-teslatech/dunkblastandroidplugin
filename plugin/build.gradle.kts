@@ -4,9 +4,9 @@ plugins {
 }
 
 // ---------------------------------------------------------------------------
-// Single source of truth for versions. The export plugin (GDScript) declares
-// the same Maven coordinates so Godot adds them to the game's Gradle build;
-// `syncExportScripts` substitutes them into the script when packaging.
+// Single source of truth for versions. The .gdap file declares
+// the same Maven coordinates in the .gdap so Godot adds them to the game's Gradle
+// build; `syncGdap` substitutes them when packaging.
 // ---------------------------------------------------------------------------
 val pluginName = "DunkBlastAdMob"
 val pluginPackageName = "com.belialgames.dunkblast.admob"
@@ -46,51 +46,60 @@ dependencies {
     compileOnly("org.godotengine:godot:$godotVersion")
 
     // compileOnly as well: AARs do not carry transitive dependencies, so the
-    // export plugin injects these into the game's Gradle build instead.
+    // `.gdap` lists these into the game's Gradle build instead.
     compileOnly("com.google.android.gms:play-services-ads:$playServicesAdsVersion")
     compileOnly("com.google.android.ump:user-messaging-platform:$umpVersion")
     compileOnly("com.google.firebase:firebase-analytics:$firebaseAnalyticsVersion")
 }
 
 // ---------------------------------------------------------------------------
-// Packaging: builds dist/addons/DunkBlastAdMob/ ready to copy into a Godot project.
+// Packaging: builds dist/addons/ and dist/android/plugins/ ready to copy into a Godot project.
 // ---------------------------------------------------------------------------
 val addonDir = rootProject.layout.projectDirectory.dir("dist/addons/$pluginName")
 
-val copyDebugAARToAddons by tasks.registering(Copy::class) {
-    description = "Copies the debug AAR into the addon folder"
-    from("build/outputs/aar")
-    include("$pluginName-debug.aar")
-    into(addonDir.dir("bin/debug"))
-}
+val androidPluginsDir = rootProject.layout.projectDirectory.dir("dist/android/plugins")
 
-val copyReleaseAARToAddons by tasks.registering(Copy::class) {
-    description = "Copies the release AAR into the addon folder"
+// One AAR serves debug and release exports: the .gdap names a single binary.
+val copyAARToAndroidPlugins by tasks.registering(Copy::class) {
+    description = "Copies the release AAR into dist/android/plugins"
     from("build/outputs/aar")
     include("$pluginName-release.aar")
-    into(addonDir.dir("bin/release"))
+    rename { "$pluginName.aar" }
+    into(androidPluginsDir)
 }
 
-val syncExportScripts by tasks.registering(Copy::class) {
-    description = "Copies the editor/export scripts into the addon folder, filling in versions"
-    from("export_scripts_template")
-    into(addonDir)
-    val tokens = mapOf(
-        "PLUGIN_NAME" to pluginName,
-        "PLAY_SERVICES_ADS_VERSION" to playServicesAdsVersion,
-        "UMP_VERSION" to umpVersion,
-        "FIREBASE_ANALYTICS_VERSION" to firebaseAnalyticsVersion,
-    )
+val tokens = mapOf(
+    "PLUGIN_NAME" to pluginName,
+    "PLAY_SERVICES_ADS_VERSION" to playServicesAdsVersion,
+    "UMP_VERSION" to umpVersion,
+    "FIREBASE_ANALYTICS_VERSION" to firebaseAnalyticsVersion,
+)
+
+fun Copy.fillTokens(pattern: String) {
     inputs.properties(tokens)
-    filesMatching("**/*.gd") {
+    filesMatching(pattern) {
         filter { line -> tokens.entries.fold(line) { acc, (k, v) -> acc.replace("@$k@", v) } }
     }
 }
 
+val syncExportScripts by tasks.registering(Copy::class) {
+    description = "Copies the editor/export scripts into the addon folder"
+    from("export_scripts_template")
+    into(addonDir)
+    fillTokens("**/*.gd")
+}
+
+val syncGdap by tasks.registering(Copy::class) {
+    description = "Writes the .gdap file next to the AAR, filling in versions"
+    from("gdap_template")
+    into(androidPluginsDir)
+    fillTokens("**/*.gdap")
+}
+
 tasks.named("assemble").configure {
-    finalizedBy(copyDebugAARToAddons, copyReleaseAARToAddons, syncExportScripts)
+    finalizedBy(copyAARToAndroidPlugins, syncExportScripts, syncGdap)
 }
 
 tasks.named<Delete>("clean").configure {
-    delete(addonDir)
+    delete(addonDir, androidPluginsDir)
 }

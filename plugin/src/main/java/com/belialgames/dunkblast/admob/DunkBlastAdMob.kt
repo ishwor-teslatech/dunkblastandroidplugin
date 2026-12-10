@@ -3,15 +3,14 @@ package com.belialgames.dunkblast.admob
 import android.os.Bundle
 import android.util.Log
 import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
-import com.google.android.gms.ads.interstitial.InterstitialAd
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.gms.ads.ResponseInfo
+import com.google.android.gms.ads.interstitial.InterstitialAdPreloader
+import com.google.android.gms.ads.preload.PreloadCallbackV2
+import com.google.android.gms.ads.preload.PreloadConfiguration
+import com.google.android.gms.ads.rewarded.RewardedAdPreloader
 import com.google.android.ump.ConsentDebugSettings
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
@@ -38,6 +37,9 @@ class DunkBlastAdMob(godot: Godot) : GodotPlugin(godot) {
 
     private companion object {
         const val TAG = "DunkBlastAdMob"
+
+        /** Ads the SDK keeps preloaded per ad format (maximum). */
+        const val PRELOAD_BUFFER_SIZE = 6
 
         // Signals
         const val SIG_CONSENT_FINISHED = "consent_finished"
@@ -66,10 +68,9 @@ class DunkBlastAdMob(godot: Godot) : GodotPlugin(godot) {
     private val mobileAdsInitStarted = AtomicBoolean(false)
     @Volatile private var mobileAdsReady = false
 
-    @Volatile private var interstitialAd: InterstitialAd? = null
-    @Volatile private var interstitialLoading = false
-    @Volatile private var rewardedAd: RewardedAd? = null
-    @Volatile private var rewardedLoading = false
+    // Ad unit currently handed to the SDK preloader (the SDK owns the ad buffer).
+    @Volatile private var interstitialUnitId: String? = null
+    @Volatile private var rewardedUnitId: String? = null
 
     private var analytics: FirebaseAnalytics? = null
 
@@ -231,44 +232,44 @@ class DunkBlastAdMob(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun load_interstitial(adUnitId: String) {
-        val activity = activity ?: return logNoActivity("load_interstitial")
+        if (activity == null) return logNoActivity("load_interstitial")
         if (!checkCanLoad("interstitial")) {
             emitSignal(SIG_INTERSTITIAL_FAILED_TO_LOAD, adUnitId, -1, "Ads not initialised or consent not given")
             return
         }
-        if (interstitialLoading) return
-        interstitialLoading = true
-        runOnHostThread {
-            InterstitialAd.load(activity, adUnitId, AdRequest.Builder().build(),
-                object : InterstitialAdLoadCallback() {
-                    override fun onAdLoaded(ad: InterstitialAd) {
-                        interstitialLoading = false
-                        interstitialAd = ad
-                        ad.fullScreenContentCallback = interstitialCallbacks()
-                        emitSignal(SIG_INTERSTITIAL_LOADED, adUnitId)
-                    }
+        // Hand the buffer to the SDK's preload policy. It keeps up to PRELOAD_BUFFER_SIZE
+        // ads ready and refills the buffer after each one is taken. Calling this again
+        // for the same unit is a no-op.
+        if (interstitialUnitId == adUnitId) return
+        interstitialUnitId?.let { InterstitialAdPreloader.destroy(it) }
+        interstitialUnitId = adUnitId
+        val config = PreloadConfiguration.Builder(adUnitId).setBufferSize(PRELOAD_BUFFER_SIZE).build()
+        InterstitialAdPreloader.start(adUnitId, config, object : PreloadCallbackV2() {
+            override fun onAdPreloaded(preloadId: String, responseInfo: ResponseInfo?) =
+                emitSignal(SIG_INTERSTITIAL_LOADED, preloadId)
 
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        interstitialLoading = false
-                        interstitialAd = null
-                        emitSignal(SIG_INTERSTITIAL_FAILED_TO_LOAD, adUnitId, error.code, error.message)
-                    }
-                })
-        }
+            override fun onAdFailedToPreload(preloadId: String, adError: AdError) =
+                emitSignal(SIG_INTERSTITIAL_FAILED_TO_LOAD, preloadId, adError.code, adError.message)
+
+            override fun onAdsExhausted(preloadId: String) {
+                Log.i(TAG, "interstitial preload buffer exhausted")
+            }
+        })
     }
 
     @UsedByGodot
-    fun is_interstitial_loaded(): Boolean = interstitialAd != null
+    fun is_interstitial_loaded(): Boolean =
+        interstitialUnitId?.let { InterstitialAdPreloader.isAdAvailable(it) } == true
 
     @UsedByGodot
     fun show_interstitial() {
         val activity = activity ?: return logNoActivity("show_interstitial")
-        val ad = interstitialAd
+        val ad = interstitialUnitId?.let { InterstitialAdPreloader.pollAd(it) }
         if (ad == null) {
-            emitSignal(SIG_INTERSTITIAL_FAILED_TO_SHOW, -1, "No interstitial loaded")
+            emitSignal(SIG_INTERSTITIAL_FAILED_TO_SHOW, -1, "No interstitial ad loaded")
             return
         }
-        interstitialAd = null // an ad object can only be shown once
+        ad.fullScreenContentCallback = interstitialCallbacks()
         runOnHostThread { ad.show(activity) }
     }
 
@@ -286,44 +287,44 @@ class DunkBlastAdMob(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun load_rewarded(adUnitId: String) {
-        val activity = activity ?: return logNoActivity("load_rewarded")
+        if (activity == null) return logNoActivity("load_rewarded")
         if (!checkCanLoad("rewarded")) {
             emitSignal(SIG_REWARDED_FAILED_TO_LOAD, adUnitId, -1, "Ads not initialised or consent not given")
             return
         }
-        if (rewardedLoading) return
-        rewardedLoading = true
-        runOnHostThread {
-            RewardedAd.load(activity, adUnitId, AdRequest.Builder().build(),
-                object : RewardedAdLoadCallback() {
-                    override fun onAdLoaded(ad: RewardedAd) {
-                        rewardedLoading = false
-                        rewardedAd = ad
-                        ad.fullScreenContentCallback = rewardedCallbacks()
-                        emitSignal(SIG_REWARDED_LOADED, adUnitId)
-                    }
+        // Hand the buffer to the SDK's preload policy. It keeps up to PRELOAD_BUFFER_SIZE
+        // ads ready and refills the buffer after each one is taken. Calling this again
+        // for the same unit is a no-op.
+        if (rewardedUnitId == adUnitId) return
+        rewardedUnitId?.let { RewardedAdPreloader.destroy(it) }
+        rewardedUnitId = adUnitId
+        val config = PreloadConfiguration.Builder(adUnitId).setBufferSize(PRELOAD_BUFFER_SIZE).build()
+        RewardedAdPreloader.start(adUnitId, config, object : PreloadCallbackV2() {
+            override fun onAdPreloaded(preloadId: String, responseInfo: ResponseInfo?) =
+                emitSignal(SIG_REWARDED_LOADED, preloadId)
 
-                    override fun onAdFailedToLoad(error: LoadAdError) {
-                        rewardedLoading = false
-                        rewardedAd = null
-                        emitSignal(SIG_REWARDED_FAILED_TO_LOAD, adUnitId, error.code, error.message)
-                    }
-                })
-        }
+            override fun onAdFailedToPreload(preloadId: String, adError: AdError) =
+                emitSignal(SIG_REWARDED_FAILED_TO_LOAD, preloadId, adError.code, adError.message)
+
+            override fun onAdsExhausted(preloadId: String) {
+                Log.i(TAG, "rewarded preload buffer exhausted")
+            }
+        })
     }
 
     @UsedByGodot
-    fun is_rewarded_loaded(): Boolean = rewardedAd != null
+    fun is_rewarded_loaded(): Boolean =
+        rewardedUnitId?.let { RewardedAdPreloader.isAdAvailable(it) } == true
 
     @UsedByGodot
     fun show_rewarded() {
         val activity = activity ?: return logNoActivity("show_rewarded")
-        val ad = rewardedAd
+        val ad = rewardedUnitId?.let { RewardedAdPreloader.pollAd(it) }
         if (ad == null) {
             emitSignal(SIG_REWARDED_FAILED_TO_SHOW, -1, "No rewarded ad loaded")
             return
         }
-        rewardedAd = null
+        ad.fullScreenContentCallback = rewardedCallbacks()
         runOnHostThread {
             ad.show(activity) { reward ->
                 emitSignal(SIG_REWARDED_EARNED, reward.type, reward.amount)

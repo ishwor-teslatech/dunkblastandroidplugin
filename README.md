@@ -20,8 +20,9 @@ them into the export script.
 ./gradlew assemble
 ```
 
-Output: `dist/addons/DunkBlastAdMob/`. It contains the debug and release AARs, `plugin.cfg`,
-`export_plugin.gd` and the `DunkBlastAds.gd` autoload.
+Output:
+- `dist/addons/DunkBlastAdMob/`: `plugin.cfg`, `export_plugin.gd` and the `DunkBlastAds.gd` autoload.
+- `dist/android/plugins/`: `DunkBlastAdMob.aar` and `DunkBlastAdMob.gdap`. The `.gdap` makes the plugin show up under **Export → Android → Plugins**.
 
 ## Install into a Godot project with the script
 
@@ -30,11 +31,11 @@ scripts/install_to_godot.sh ../DunkBlast \
   --interstitial ca-app-pub-XXX/ZZZ --rewarded ca-app-pub-XXX/ZZZ --app-id ca-app-pub-XXX~YYY
 ```
 
-The script runs `./gradlew assemble` and copies the addon into `<project>/addons/DunkBlastAdMob`. It then:
+The script runs `./gradlew assemble` and copies the addon into `<project>/addons/DunkBlastAdMob` and the AAR and `.gdap` into `<project>/android/plugins`. It then:
 - enables the plugin
 - registers the `DunkBlastAds` autoload
 - writes any IDs you pass
-- turns on Gradle build for every Android preset
+- turns on Gradle build and the **DunkBlastAdMob** plugin for every Android preset
 
 You can run it again safely. With no path it uses `$GODOT_PROJECT`, then `../DunkBlast`.
 `SKIP_BUILD=1` skips the Gradle build. `--live-ads` / `--test-ads` toggle `use_test_ad_units`.
@@ -46,11 +47,12 @@ If `google-services.json` is in the root of this repo, the script also copies it
 ## Install by hand
 
 1. Copy `dist/addons/DunkBlastAdMob` to `res://addons/DunkBlastAdMob`.
-2. **Project → Install Android Build Template**.
-3. **Project Settings → Plugins**: enable *DunkBlastAdMob*. This adds the `DunkBlastAds`
+2. Copy `dist/android/plugins/DunkBlastAdMob.aar` and `.gdap` to `res://android/plugins/`.
+3. **Project → Install Android Build Template**.
+4. **Project Settings → Plugins**: enable *DunkBlastAdMob*. This adds the `DunkBlastAds`
    autoload and the `dunkblast_admob/android/*` settings.
-4. **Export → Android preset**: turn on **Gradle Build → Use Gradle Build**.
-5. Fill in the project settings under **dunkblast_admob/android/** (turn on *Advanced Settings* if they are hidden):
+5. **Export → Android preset**: turn on **Gradle Build → Use Gradle Build**, then tick **DunkBlastAdMob** under **Plugins**.
+6. Fill in the project settings under **dunkblast_admob/android/** (turn on *Advanced Settings* if they are hidden):
 
 | Setting | What to put |
 |---|---|
@@ -81,7 +83,7 @@ To have AdMob ad revenue show up in Analytics, link the AdMob app to the Firebas
 func _ready() -> void:
 	DunkBlastAds.consent_finished.connect(func(ok, err): print("consent ok=", ok, " ", err))
 	DunkBlastAds.rewarded_earned.connect(_on_reward)
-	DunkBlastAds.initialize()   # consent form if needed -> SDK init -> preloads both ad types
+	DunkBlastAds.initialize()   # consent form if needed -> SDK init -> starts preloading both ad types
 
 func _on_level_complete() -> void:
 	DunkBlastAds.log_event("level_complete", {"level": 3, "time": 41.5})
@@ -100,8 +102,9 @@ func _on_options_opened() -> void:
 	$PrivacyButton.visible = DunkBlastAds.is_privacy_options_required()
 ```
 
-After an ad closes or fails to show, the autoload loads the next one. When a load fails, it
-retries with backoff from 2 s up to 64 s. On desktop and in the editor every call does nothing.
+Ads are preloaded by the Mobile Ads SDK's preload policy, with a buffer of up to 6 ads per format
+(`PRELOAD_BUFFER_SIZE` in `DunkBlastAdMob.kt`). The SDK refills the buffer after each ad is shown and retries failed loads itself.
+`loaded` signals fire per preloaded ad, so `is_*_loaded()` stays true while any ad is buffered. On desktop and in the editor every call does nothing.
 
 ### Signals (`DunkBlastAds`)
 

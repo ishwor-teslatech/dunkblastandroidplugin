@@ -4,8 +4,7 @@ extends EditorPlugin
 ## Editor side of the DunkBlastAdMob Android plugin.
 ## - Registers project settings (AdMob App ID, ad unit IDs, google-services.json path).
 ## - Adds the DunkBlastAds autoload.
-## - At Android export: ships the AAR, adds the Maven dependencies, writes the
-##   AdMob App ID into the manifest, and turns google-services.json into the
+## - At Android export: writes the AdMob App ID into the manifest, and turns google-services.json into the
 ##   Android string resources Firebase reads at startup.
 
 const PLUGIN_NAME := "@PLUGIN_NAME@"
@@ -62,11 +61,6 @@ func _register_settings() -> void:
 
 
 class AndroidExportPlugin extends EditorExportPlugin:
-	const DEPENDENCIES := [
-		"com.google.android.gms:play-services-ads:@PLAY_SERVICES_ADS_VERSION@",
-		"com.google.android.ump:user-messaging-platform:@UMP_VERSION@",
-		"com.google.firebase:firebase-analytics:@FIREBASE_ANALYTICS_VERSION@",
-	]
 	const FIREBASE_RES_FILE := "res/values/dunkblast_firebase_values.xml"
 
 	func _get_name() -> String:
@@ -74,15 +68,6 @@ class AndroidExportPlugin extends EditorExportPlugin:
 
 	func _supports_platform(platform: EditorExportPlatform) -> bool:
 		return platform is EditorExportPlatformAndroid
-
-	func _get_android_libraries(platform: EditorExportPlatform, debug: bool) -> PackedStringArray:
-		# Paths are relative to res://addons/
-		if debug:
-			return PackedStringArray([PLUGIN_NAME + "/bin/debug/" + PLUGIN_NAME + "-debug.aar"])
-		return PackedStringArray([PLUGIN_NAME + "/bin/release/" + PLUGIN_NAME + "-release.aar"])
-
-	func _get_android_dependencies(platform: EditorExportPlatform, debug: bool) -> PackedStringArray:
-		return PackedStringArray(DEPENDENCIES)
 
 	func _get_android_manifest_application_element_contents(platform: EditorExportPlatform, debug: bool) -> String:
 		# Export preset options are not readable here, so the App ID is a project setting.
