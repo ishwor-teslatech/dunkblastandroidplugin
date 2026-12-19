@@ -13,6 +13,7 @@ val pluginPackageName = "com.belialgames.dunkblast.admob"
 val godotVersion = "4.7.2.stable"
 val playServicesAdsVersion = "25.5.0"
 val umpVersion = "4.0.0"
+val firebaseCrashlyticsVersion = "20.0.6"
 val firebaseAnalyticsVersion = "24.0.0"
 
 android {
@@ -49,6 +50,7 @@ dependencies {
     // `.gdap` lists these into the game's Gradle build instead.
     compileOnly("com.google.android.gms:play-services-ads:$playServicesAdsVersion")
     compileOnly("com.google.android.ump:user-messaging-platform:$umpVersion")
+    compileOnly("com.google.firebase:firebase-crashlytics:$firebaseCrashlyticsVersion")
     compileOnly("com.google.firebase:firebase-analytics:$firebaseAnalyticsVersion")
 }
 
@@ -72,6 +74,7 @@ val tokens = mapOf(
     "PLUGIN_NAME" to pluginName,
     "PLAY_SERVICES_ADS_VERSION" to playServicesAdsVersion,
     "UMP_VERSION" to umpVersion,
+    "FIREBASE_CRASHLYTICS_VERSION" to firebaseCrashlyticsVersion,
     "FIREBASE_ANALYTICS_VERSION" to firebaseAnalyticsVersion,
 )
 

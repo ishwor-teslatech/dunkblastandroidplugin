@@ -97,7 +97,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 		if json_path.is_empty() or not FileAccess.file_exists(json_path):
 			if FileAccess.file_exists(res_path):
 				DirAccess.remove_absolute(res_path)
-			push_warning("[%s] google-services.json not found at '%s': Firebase Analytics is disabled in this build." % [PLUGIN_NAME, json_path])
+			push_warning("[%s] google-services.json not found at '%s': Firebase Analytics and Crashlytics are disabled in this build." % [PLUGIN_NAME, json_path])
 			return
 
 		var data = JSON.parse_string(FileAccess.get_file_as_string(json_path))
@@ -112,6 +112,8 @@ class AndroidExportPlugin extends EditorExportPlugin:
 
 		var project_info: Dictionary = data.get("project_info", {})
 		var values := {
+			# Stock Godot exports are unminified. Crashlytics requires a unique build ID.
+			"com.google.firebase.crashlytics.mapping_file_id": Crypto.new().generate_random_bytes(16).hex_encode(),
 			"google_app_id": client.get("client_info", {}).get("mobilesdk_app_id", ""),
 			"gcm_defaultSenderId": project_info.get("project_number", ""),
 			"project_id": project_info.get("project_id", ""),

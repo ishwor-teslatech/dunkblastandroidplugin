@@ -1,7 +1,7 @@
 # DunkBlastAdMob: Godot 4.7 Android plugin
 
 AdMob **interstitial** and **rewarded** ads, Google **UMP consent** (GDPR/EEA/UK),
-and **Firebase Analytics** for Godot 4.7 (Android plugin v2 format).
+**Firebase Analytics** and **Firebase Crashlytics** for Godot 4.7 (Android plugin v2 format).
 
 | Component | Version |
 |---|---|
@@ -9,6 +9,7 @@ and **Firebase Analytics** for Godot 4.7 (Android plugin v2 format).
 | Google Mobile Ads | `play-services-ads:25.5.0` |
 | User Messaging Platform | `user-messaging-platform:4.0.0` |
 | Firebase Analytics | `firebase-analytics:24.0.0` |
+| Firebase Crashlytics | `firebase-crashlytics:20.0.6` |
 | Min SDK | 24 (same as Godot 4.7) |
 
 All versions live in one place, `plugin/build.gradle.kts`. The build substitutes
@@ -73,7 +74,20 @@ there must match the export preset's **Package → Unique Name**. Put the file a
 You do **not** need to edit Gradle files. On each export the plugin reads the JSON and writes
 `android/build/res/values/dunkblast_firebase_values.xml`. That is the same set of resources
 the `google-services` Gradle plugin generates, so Firebase starts up on its own. If the file is
-missing, the export still works and Analytics calls do nothing.
+missing, the export still works and both Analytics and Crashlytics calls do nothing.
+
+Crashlytics automatically collects uncaught Java/Kotlin exceptions when Firebase is configured.
+Collection is independent of ad consent and the Analytics toggle. Native engine crashes and
+GDScript errors are outside automatic coverage. For the stock unminified Godot template,
+the exporter generates a unique Crashlytics build ID. It does not upload R8 mappings.
+
+To verify reporting, run these calls once on Android, restart the app online, then check
+Firebase Console → Crashlytics for the non-fatal issue. Avoid personal data in messages.
+
+```gdscript
+DunkBlastAds.crashlytics_log("Loading level")
+DunkBlastAds.record_error("Crashlytics test")
+```
 
 To have AdMob ad revenue show up in Analytics, link the AdMob app to the Firebase project in the AdMob console.
 

@@ -161,7 +161,7 @@ def main():
     if not (project / "android" / "build" / "build.gradle").exists():
         print("   note: Android build template not installed. In Godot: Project > Install Android Build Template.")
     if not (project / "android" / "google-services.json").exists():
-        print("   note: android/google-services.json missing. Firebase Analytics will be off.")
+        print("   note: android/google-services.json missing. Firebase Analytics and Crashlytics will be off.")
 
 
 if __name__ == "__main__":

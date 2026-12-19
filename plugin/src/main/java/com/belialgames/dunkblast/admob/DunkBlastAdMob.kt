@@ -16,6 +16,7 @@ import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import com.google.firebase.FirebaseApp
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.analytics.FirebaseAnalytics
 import org.godotengine.godot.Dictionary
 import org.godotengine.godot.Godot
@@ -27,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Godot 4 Android plugin (v2 format): AdMob interstitial + rewarded ads,
- * Google UMP consent, and Firebase Analytics.
+ * Google UMP consent, Firebase Analytics and Crashlytics.
  *
  * GDScript gets it with `Engine.get_singleton("DunkBlastAdMob")`.
  * Methods are called from Godot's render thread; every Ads/UMP call is moved
@@ -72,6 +73,7 @@ class DunkBlastAdMob(godot: Godot) : GodotPlugin(godot) {
     @Volatile private var interstitialUnitId: String? = null
     @Volatile private var rewardedUnitId: String? = null
 
+    private var crashlytics: FirebaseCrashlytics? = null
     private var analytics: FirebaseAnalytics? = null
 
     override fun getPluginName(): String = BuildConfig.GODOT_PLUGIN_NAME
@@ -107,9 +109,10 @@ class DunkBlastAdMob(godot: Godot) : GodotPlugin(godot) {
         val ctx = context
         if (FirebaseApp.getApps(ctx).isNotEmpty()) {
             analytics = FirebaseAnalytics.getInstance(ctx)
-            Log.i(TAG, "Firebase Analytics ready")
+            crashlytics = FirebaseCrashlytics.getInstance()
+            Log.i(TAG, "Firebase Analytics and Crashlytics ready")
         } else {
-            Log.w(TAG, "Firebase is not configured (google-services.json missing at export). Analytics calls are ignored.")
+            Log.w(TAG, "Firebase is not configured (google-services.json missing at export). Analytics and Crashlytics calls are ignored.")
         }
     }
 
@@ -341,7 +344,18 @@ class DunkBlastAdMob(godot: Godot) : GodotPlugin(godot) {
     }
 
     // ------------------------------------------------------------------
-    // Firebase Analytics
+    // Firebase Crashlytics and Analytics
+    // ------------------------------------------------------------------
+
+    @UsedByGodot
+    fun record_error(message: String) {
+        crashlytics?.recordException(IllegalStateException(message))
+    }
+
+    @UsedByGodot
+    fun crashlytics_log(message: String) {
+        crashlytics?.log(message)
+    }
     // ------------------------------------------------------------------
 
     @UsedByGodot

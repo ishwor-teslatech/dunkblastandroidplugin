@@ -6,4 +6,4 @@ binary="@PLUGIN_NAME@.aar"
 
 [dependencies]
 
-remote=["com.google.android.gms:play-services-ads:@PLAY_SERVICES_ADS_VERSION@", "com.google.android.ump:user-messaging-platform:@UMP_VERSION@", "com.google.firebase:firebase-analytics:@FIREBASE_ANALYTICS_VERSION@"]
+remote=["com.google.android.gms:play-services-ads:@PLAY_SERVICES_ADS_VERSION@", "com.google.android.ump:user-messaging-platform:@UMP_VERSION@", "com.google.firebase:firebase-analytics:@FIREBASE_ANALYTICS_VERSION@", "com.google.firebase:firebase-crashlytics:@FIREBASE_CRASHLYTICS_VERSION@"]

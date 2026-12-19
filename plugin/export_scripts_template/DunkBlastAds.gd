@@ -160,6 +160,18 @@ func set_analytics_collection_enabled(enabled: bool) -> void:
 		_plugin.set_analytics_collection_enabled(enabled)
 
 
+# --- Firebase Crashlytics --------------------------------------------------
+
+func record_error(message: String) -> void:
+	if _plugin:
+		_plugin.record_error(message)
+
+
+func crashlytics_log(message: String) -> void:
+	if _plugin:
+		_plugin.crashlytics_log(message)
+
+
 # --- internals --------------------------------------------------------------
 
 func _on_initialized() -> void:
