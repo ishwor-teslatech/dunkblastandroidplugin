@@ -28,7 +28,7 @@ Output:
 ## Install into a Godot project with the script
 
 ```bash
-scripts/install_to_godot.sh ../DunkBlast \
+scripts/install_to_godot.sh ../DunkBlast --live-ads \
   --interstitial ca-app-pub-XXX/ZZZ --rewarded ca-app-pub-XXX/ZZZ --app-id ca-app-pub-XXX~YYY
 ```
 
@@ -39,7 +39,8 @@ The script runs `./gradlew assemble` and copies the addon into `<project>/addons
 - turns on Gradle build and the **DunkBlastAdMob** plugin for every Android preset
 
 You can run it again safely. With no path it uses `$GODOT_PROJECT`, then `../DunkBlast`.
-`SKIP_BUILD=1` skips the Gradle build. `--live-ads` / `--test-ads` toggle `use_test_ad_units`.
+`SKIP_BUILD=1` skips the Gradle build. Debug exports always use Google's sample app ID and test ad units.
+`--live-ads` enables configured units for release exports. `--test-ads` restores test units for release exports.
 Close the project in the Godot editor before running it, because an open editor can overwrite `project.godot`.
 
 If `google-services.json` is in the root of this repo, the script also copies it to
@@ -60,9 +61,9 @@ If `google-services.json` is in the root of this repo, the script also copies it
 | `app_id` | AdMob App ID, `ca-app-pub-XXXX~YYYY`. The default is Google's sample ID. |
 | `interstitial_ad_unit_id` | `ca-app-pub-XXXX/ZZZZ` |
 | `rewarded_ad_unit_id` | `ca-app-pub-XXXX/ZZZZ` |
-| `use_test_ad_units` | Leave **on** while developing. Turn off only for the store build. |
-| `test_device_ids` | Hashed device IDs from logcat (`Use RequestConfiguration...setTestDeviceIds(Arrays.asList("…"))`). |
-| `debug_geography_eea` | On = test devices see the EEA consent form. |
+| `use_test_ad_units` | Set to **off** for live release ads. Debug builds always use test ads. |
+| `test_device_ids` | Debug only. Hashed device IDs from logcat (`Use RequestConfiguration...setTestDeviceIds(Arrays.asList("…"))`). |
+| `debug_geography_eea` | Debug only. On = test devices see the EEA consent form. |
 | `google_services_json` | Path to the Firebase config, default `res://android/google-services.json`. |
 
 ### Firebase

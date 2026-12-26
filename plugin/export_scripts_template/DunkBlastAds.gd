@@ -28,6 +28,7 @@ signal rewarded_dismissed
 signal rewarded_earned(reward_type: String, amount: int)
 
 const SINGLETON_NAME := "DunkBlastAdMob"
+const ERROR_NETWORK := 2
 
 # Google's official sample ad units: always fill, never count as invalid traffic.
 const TEST_INTERSTITIAL_ID := "ca-app-pub-3940256099942544/1033173712"
@@ -39,6 +40,7 @@ const TEST_REWARDED_ID := "ca-app-pub-3940256099942544/5224354917"
 var _retry_delay := {"interstitial": 2.0, "rewarded": 2.0}
 
 var _plugin: Object
+var rewarded_load_error := 0
 
 
 # _init, not _ready: every autoload is constructed before any of them is
@@ -76,8 +78,12 @@ func is_available() -> bool:
 func initialize() -> void:
 	if _plugin == null:
 		return
-	var ids: PackedStringArray = _setting("test_device_ids", PackedStringArray())
-	_plugin.initialize(ids, bool(_setting("debug_geography_eea", false)))
+	var ids := PackedStringArray()
+	var debug_eea := false
+	if OS.is_debug_build():
+		ids = _setting("test_device_ids", PackedStringArray())
+		debug_eea = bool(_setting("debug_geography_eea", false))
+	_plugin.initialize(ids, debug_eea)
 
 
 func is_initialized() -> bool:
@@ -185,6 +191,7 @@ func _on_loaded(_id: String, format: String) -> void:
 	if format == "interstitial":
 		interstitial_loaded.emit()
 	else:
+		rewarded_load_error = 0
 		rewarded_loaded.emit()
 
 
@@ -208,6 +215,7 @@ func _on_failed_to_load(_id: String, code: int, msg: String, format: String) -> 
 	if format == "interstitial":
 		interstitial_failed_to_load.emit(code, msg)
 	else:
+		rewarded_load_error = code
 		rewarded_failed_to_load.emit(code, msg)
 	if auto_reload and is_initialized():
 		var delay: float = _retry_delay[format]
@@ -228,7 +236,7 @@ func _load(format: String) -> void:
 
 
 func _ad_unit(format: String) -> String:
-	if bool(_setting("use_test_ad_units", true)):
+	if OS.is_debug_build() or bool(_setting("use_test_ad_units", true)):
 		return TEST_INTERSTITIAL_ID if format == "interstitial" else TEST_REWARDED_ID
 	var id := str(_setting(format + "_ad_unit_id", ""))
 	if id.is_empty():

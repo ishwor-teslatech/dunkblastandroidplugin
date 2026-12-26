@@ -9,9 +9,10 @@ extends EditorPlugin
 
 const PLUGIN_NAME := "@PLUGIN_NAME@"
 const AUTOLOAD_NAME := "DunkBlastAds"
+const TEST_APP_ID := "ca-app-pub-3940256099942544~3347511713"
 
 var SETTINGS := {
-	"dunkblast_admob/android/app_id": "ca-app-pub-3940256099942544~3347511713", # Google's sample App ID
+	"dunkblast_admob/android/app_id": TEST_APP_ID, # Google's sample App ID
 	"dunkblast_admob/android/interstitial_ad_unit_id": "",
 	"dunkblast_admob/android/rewarded_ad_unit_id": "",
 	"dunkblast_admob/android/use_test_ad_units": true,
@@ -71,7 +72,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 
 	func _get_android_manifest_application_element_contents(platform: EditorExportPlatform, debug: bool) -> String:
 		# Export preset options are not readable here, so the App ID is a project setting.
-		var app_id := str(ProjectSettings.get_setting("dunkblast_admob/android/app_id", ""))
+		var app_id := TEST_APP_ID if debug else str(ProjectSettings.get_setting("dunkblast_admob/android/app_id", ""))
 		if app_id.is_empty():
 			push_error("[%s] dunkblast_admob/android/app_id is empty: the app will crash on start." % PLUGIN_NAME)
 		return '<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="%s" />\n' % app_id.xml_escape()
